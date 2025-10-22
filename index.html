@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="DropMapAi: Fortniteの降下地点をAIで解析し、最適ドロップポイントを表示するツール">
+<meta name="keywords" content="Fortnite, DropMap, AI解析, 降下地点, Battle Royale, マップ">
+
+<!-- OGP (SNSシェア用) -->
+<meta property="og:title" content="DropMapAi - FortniteドロップマップAI解析">
+<meta property="og:description" content="Fortniteの降下地点をAIで解析して最適ルートを提案するツール">
+<meta property="og:image" content="https://fn-dropmap-ai.pages.dev/assets/logo/logo.png">
+<meta property="og:url" content="https://fn-dropmap-ai.pages.dev/">
+<meta property="og:type" content="website">
+<!-- Twitterカード -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DropMapAi - FortniteドロップマップAI解析">
+<meta name="twitter:description" content="Fortniteの降下地点をAIで解析して最適ルートを提案するツール">
+<meta name="twitter:image" content="https://fn-dropmap-ai.pages.dev/assets/logo/logo.png">
+<title>Fortnite ドロップマップAI Pro（地形解析版）</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* 元のスタイルをそのまま使用 + ユーザーパネル追加 */
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%);
+  color: #e8e8e8;
+  overflow: hidden;
+  height: 100vh;
+}
+#map { width:100vw; height:100vh; background:#16213e; }
+
+/* ユーザーパネル */
+.user-panel {
+  position: absolute;
+  top: 730px;
+  right: 20px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(15, 15, 25, 0.92);
+  padding: 12px 20px;
+  border-radius: 50px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+}
+.user-info { display: flex; flex-direction: column; gap: 2px; }
+.user-name { font-weight: 600; font-size: 0.9rem; color: #e8e8e8; }
+.user-plan {
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.logout-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e8e8e8;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.logout-btn:hover { background: rgba(255, 255, 255, 0.1); }
+
+/* 元のUIパネルスタイル */
+#ui-panel {
+  position: absolute; top: 20px; left: 20px;
+  background: rgba(15, 15, 25, 0.92);
+  padding: 0;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  width: 380px;
+  backdrop-filter: blur(20px);
+  overflow: hidden;
+}
+/* 以降、元のスタイルを継続... */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+
+    #map {
+      width: 100vw;
+      height: 100vh;
+      background: #16213e;
+    }
+
+    #ui-panel {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      background: rgba(15, 15, 25, 0.92);
+      padding: 0;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1);
+      z-index: 1000;
+      width: 310px;
+      backdrop-filter: blur(20px);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      padding: 20px 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .panel-header h3 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.5px;
+    }
+
+    .panel-header p {
+      margin: 6px 0 0;
+      font-size: 0.85rem;
+      color: rgba(255, 255, 255, 0.8);
+      line-height: 1.4;
+    }
+
+    .panel-body {
+      padding: 24px;
+      max-height: calc(100vh - 180px);
+      overflow-y: auto;
+    }
+
+    .panel-body::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .panel-body::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+    }
+
+    .panel-body::-webkit-scrollbar-thumb {
+      background: rgba(102, 126, 234, 0.5);
+      border-radius: 4px;
+    }
+
+    .panel-body::-webkit-scrollbar-thumb:hover {
+      background: rgba(102, 126, 234, 0.7);
+    }
+
+    .control-section {
+      margin-bottom: 24px;
+    }
+
+    .control-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #667eea;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-group {
+      margin-bottom: 16px;
+    }
+
+    .control-group label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #d0d0d0;
+    }
+
+    .range-value {
+      font-weight: 600;
+      color: #667eea;
+      min-width: 50px;
+      text-align: right;
+    }
+
+    .control-group input[type="number"] {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e8e8e8;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+
+    .control-group input[type="number"]:focus {
+      outline: none;
+      border-color: #667eea;
+      background: rgba(102, 126, 234, 0.1);
+    }
+
+    .coord-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .coord-inputs input {
+      width: 100%;
+    }
+
+    .control-group input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      outline: none;
+      appearance: none;
+    }
+
+    .control-group input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+      transition: all 0.2s;
+    }
+
+    .control-group input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    .control-group input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .checkbox-group:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      accent-color: #667eea;
+    }
+
+    .checkbox-group label {
+      margin: 0;
+      cursor: pointer;
+      flex: 1;
+      font-size: 0.9rem;
+    }
+
+    .button-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn {
+      padding: 12px 18px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      grid-column: span 2;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e8e8e8;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.25);
+      transform: translateY(-1px);
+    }
+
+    #info {
+      margin-top: 20px;
+      padding: 16px;
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+      border-left: 3px solid #667eea;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      line-height: 1.8;
+    }
+
+    #info strong {
+      color: #667eea;
+      font-weight: 600;
+    }
+
+    #legend {
+      margin-top: 16px;
+      font-size: 0.85rem;
+      max-height: 200px;
+      overflow-y: auto;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 8px;
+    }
+
+    #legend::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    #legend::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 3px;
+    }
+
+    #legend::-webkit-scrollbar-thumb {
+      background: rgba(102, 126, 234, 0.5);
+      border-radius: 3px;
+    }
+
+    .legend-header {
+      font-weight: 600;
+      color: #667eea;
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .legend-item:hover {
+      background: rgba(102, 126, 234, 0.1);
+    }
+
+    .legend-color {
+      width: 18px;
+      height: 18px;
+      margin-right: 12px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      flex-shrink: 0;
+    }
+
+    .legend-text {
+      color: #d0d0d0;
+      font-size: 0.85rem;
+    }
+
+    .terrain-info {
+      margin-top: 12px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      font-size: 0.8rem;
+    }
+
+    .terrain-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      padding: 4px 0;
+    }
+
+    .terrain-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .terrain-label {
+      color: #a0a0a0;
+    }
+
+    .terrain-value {
+      color: #667eea;
+      font-weight: 600;
+    }
+
+    .loading-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      backdrop-filter: blur(5px);
+    }
+
+    .loading-overlay.active {
+      display: flex;
+    }
+
+    .loading-content {
+      text-align: center;
+      color: #fff;
+    }
+
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 4px solid rgba(102, 126, 234, 0.2);
+      border-top-color: #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .icon {
+      display: inline-block;
+      font-style: normal;
+    }
+</style>
+</head>
+<body>
+
+<!-- ユーザーパネル -->
+<div class="user-panel">
+  <div class="user-avatar" id="userAvatar">U</div>
+  <div class="user-info">
+    <div class="user-name" id="userName">ユーザー</div>
+    <div class="user-plan">⭐ PRO会員</div>
+  </div>
+  <button class="logout-btn" id="logoutBtn">ログアウト</button>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-content">
+      <div class="spinner"></div>
+      <div>地形データを解析中...</div>
+    </div>
+</div>
+
+<!-- 元のUIパネルとマップ -->
+<div id="ui-panel">
+    <div class="panel-header">
+      <h3>🎯 Fortnite Drop AI Pro</h3>
+      <p>最適なドロップ戦略を地形解析と共に提案</p>
+    </div>
+
+    <div class="panel-body">
+      <div class="control-section">
+        <div class="section-title">
+          <span class="icon">📍</span>
+          <span>中心地点設定</span>
+        </div>
+        <div class="control-group">
+          <label>座標 (X, Y)</label>
+          <div class="coord-inputs">
+            <input id="centerX" type="number" step="1" placeholder="X">
+            <input id="centerY" type="number" step="1" placeholder="Y">
+          </div>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <div class="section-title">
+          <span class="icon">⚙️</span>
+          <span>パラメータ設定</span>
+        </div>
+        
+        <div class="control-group">
+          <label>
+            <span>探索半径</span>
+            <span class="range-value" id="radius-val">300</span>
+          </label>
+          <input id="radius" type="range" value="300" min="50" max="800" step="10">
+        </div>
+
+        <div class="control-group">
+          <label>
+            <span>バスルート数</span>
+            <span class="range-value" id="routes-val">8</span>
+          </label>
+          <input id="routes" type="range" value="8" min="1" max="2000" step="1">
+        </div>
+
+        <div class="control-group">
+          <label>
+            <span>滑空速度</span>
+            <span class="range-value" id="speed-val">10</span>
+          </label>
+          <input id="speed" type="range" value="10" min="5" max="30" step="1">
+        </div>
+
+        <div class="control-group">
+          <label>
+            <span>グライダー展開高度</span>
+            <span class="range-value" id="gliderHeight-val">500</span>
+          </label>
+          <input id="gliderHeight" type="range" value="500" min="200" max="1000" step="50">
+        </div>
+      </div>
+
+      <div class="control-section">
+        <div class="section-title">
+          <span class="icon">🗺️</span>
+          <span>地形解析オプション</span>
+        </div>
+        
+        <div class="checkbox-group">
+          <input type="checkbox" id="enableTerrain" checked>
+          <label for="enableTerrain">地形解析を有効化</label>
+        </div>
+
+        <div class="checkbox-group">
+          <input type="checkbox" id="avoidWater" checked>
+          <label for="avoidWater">水域を回避</label>
+        </div>
+
+        <div class="checkbox-group">
+          <input type="checkbox" id="preferBuildings">
+          <label for="preferBuildings">建物エリアを優先</label>
+        </div>
+      </div>
+
+      <div class="button-group">
+        <button class="btn btn-primary" id="generate-btn">
+          <span class="icon">🚁</span>
+          <span>マップ生成</span>
+        </button>
+        <button class="btn btn-secondary" id="randomize-bus-btn">
+          <span class="icon">🎲</span>
+          <span>ランダム化</span>
+        </button>
+        <button class="btn btn-secondary" id="copy-url-btn">
+          <span class="icon">📋</span>
+          <span>URLコピー</span>
+        </button>
+        <button class="btn btn-danger" id="reset-btn">
+          <span class="icon">🔄</span>
+          <span>リセット</span>
+        </button>
+      </div>
+
+      <div id="info">
+        <strong>📊 ステータス</strong><br>
+        中心地点: 未設定<br>
+        バスルート: 0<br>
+        最適化済み: 0
+      </div>
+
+      <div id="legend"></div>
+    </div>
+</div>
+
+<div id="map"></div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  
+    // ==================== 定数設定 ====================
+    const MAP_WIDTH = 2048;
+    const MAP_HEIGHT = 2048;
+    const BUS_SPEED = 50;
+    const FREEFALL_SPEED = 60;
+
+    // ==================== マップ初期化 ====================
+    const map = L.map('map', { crs: L.CRS.Simple, minZoom: -1, maxZoom: 3 });
+    const bounds = [[0, 0], [MAP_HEIGHT, MAP_WIDTH]];
+
+    // ==================== グローバル変数 ====================
+    let centerPoint = null;
+    let centerMarker = null;
+    let drawnLayers = L.layerGroup().addTo(map);
+    let busRoutes = [];
+    let terrainData = null;
+    let mapImageData = null;
+
+    // ==================== 地形解析用Canvas ====================
+    let terrainCanvas = document.createElement('canvas');
+    let terrainCtx = terrainCanvas.getContext('2d');
+    terrainCanvas.width = MAP_WIDTH;
+    terrainCanvas.height = MAP_HEIGHT;
+
+    // ==================== UI要素 ====================
+    const ui = {
+      centerX: document.getElementById('centerX'),
+      centerY: document.getElementById('centerY'),
+      radius: document.getElementById('radius'),
+      routes: document.getElementById('routes'),
+      speed: document.getElementById('speed'),
+      gliderHeight: document.getElementById('gliderHeight'),
+      radiusVal: document.getElementById('radius-val'),
+      routesVal: document.getElementById('routes-val'),
+      speedVal: document.getElementById('speed-val'),
+      gliderHeightVal: document.getElementById('gliderHeight-val'),
+      enableTerrain: document.getElementById('enableTerrain'),
+      avoidWater: document.getElementById('avoidWater'),
+      preferBuildings: document.getElementById('preferBuildings'),
+      info: document.getElementById('info'),
+      legend: document.getElementById('legend'),
+      loadingOverlay: document.getElementById('loadingOverlay')
+      
+  };  
+
+    
+
+    // ==================== マップ画像読み込み ====================
+    const mapImage = new Image();
+    mapImage.crossOrigin = "anonymous";
+    
+    mapImage.onload = function () {
+      L.imageOverlay(mapImage.src, bounds).addTo(map);
+      map.fitBounds(bounds);
+      
+      // 地形データを解析
+      analyzeTerrain(mapImage);
+    };
+    
+    mapImage.onerror = function () {
+      const fallbackUrl = createGridBackground();
+      L.imageOverlay(fallbackUrl, bounds).addTo(map);
+      map.fitBounds(bounds);
+      console.warn('マップ画像の読み込みに失敗しました。グリッドを使用します。');
+    };
+    
+    mapImage.src = 'assets/map/map.png';
+
+    // ==================== 地形解析 ====================
+    function analyzeTerrain(image) {
+      ui.loadingOverlay.classList.add('active');
+      
+      setTimeout(() => {
+        try {
+          terrainCtx.drawImage(image, 0, 0, MAP_WIDTH, MAP_HEIGHT);
+          mapImageData = terrainCtx.getImageData(0, 0, MAP_WIDTH, MAP_HEIGHT);
+          
+          terrainData = {
+            water: new Set(),
+            buildings: new Set(),
+            mountains: new Set(),
+            plains: new Set()
+          };
+
+          // サンプリングで地形を分類
+          const sampleRate = 8; // パフォーマンスのため間引く
+          
+          for (let y = 0; y < MAP_HEIGHT; y += sampleRate) {
+            for (let x = 0; x < MAP_WIDTH; x += sampleRate) {
+              const idx = (y * MAP_WIDTH + x) * 4;
+              const r = mapImageData.data[idx];
+              const g = mapImageData.data[idx + 1];
+              const b = mapImageData.data[idx + 2];
+              
+              const terrain = classifyTerrain(r, g, b);
+              const key = `${x},${y}`;
+              
+              if (terrain === 'water') terrainData.water.add(key);
+              else if (terrain === 'building') terrainData.buildings.add(key);
+              else if (terrain === 'mountain') terrainData.mountains.add(key);
+              else terrainData.plains.add(key);
+            }
+          }
+          
+          console.log('地形解析完了:', {
+            水域: terrainData.water.size,
+            建物: terrainData.buildings.size,
+            山岳: terrainData.mountains.size,
+            平地: terrainData.plains.size
+          });
+          
+        } catch (e) {
+          console.warn('地形解析エラー:', e);
+        }
+        
+        ui.loadingOverlay.classList.remove('active');
+      }, 100);
+    }
+
+    function classifyTerrain(r, g, b) {
+      const brightness = (r + g + b) / 3;
+      const blueness = b - (r + g) / 2;
+      const greenness = g - (r + b) / 2;
+      const grayness = Math.min(Math.abs(r - g), Math.abs(g - b), Math.abs(b - r));
+
+      // 水域判定（青っぽい）
+      if (blueness > 30 && b > 100) {
+        return 'water';
+      }
+      
+      // 建物判定（グレー、白、または明るい色）
+      if (grayness < 20 && brightness > 150) {
+        return 'building';
+      }
+      
+      // 山岳判定（茶色っぽい、または暗い）
+      if (brightness < 80 || (r > g && r > b && greenness < 0)) {
+        return 'mountain';
+      }
+      
+      // 平地（緑っぽい）
+      return 'plain';
+    }
+
+    function getTerrainScore(x, y) {
+      if (!terrainData || !ui.enableTerrain.checked) return 1.0;
+
+      const sampleRate = 8;
+      const sx = Math.floor(x / sampleRate) * sampleRate;
+      const sy = Math.floor(y / sampleRate) * sampleRate;
+      const key = `${sx},${sy}`;
+
+      let score = 1.0;
+
+      // 水域ペナルティ
+      if (ui.avoidWater.checked && terrainData.water.has(key)) {
+        score *= 0.3;
+      }
+
+      // 建物ボーナス
+      if (ui.preferBuildings.checked && terrainData.buildings.has(key)) {
+        score *= 1.5;
+      }
+
+      // 山岳ペナルティ
+      if (terrainData.mountains.has(key)) {
+        score *= 0.7;
+      }
+
+      // 平地ボーナス
+      if (terrainData.plains.has(key)) {
+        score *= 1.2;
+      }
+
+      return score;
+    }
+
+    // ==================== グリッド背景生成 ====================
+    function createGridBackground() {
+      const canvas = document.createElement('canvas');
+      canvas.width = MAP_WIDTH;
+      canvas.height = MAP_HEIGHT;
+      const ctx = canvas.getContext('2d');
+      
+      ctx.fillStyle = '#16213e';
+      ctx.fillRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+      
+      ctx.strokeStyle = 'rgba(102, 126, 234, 0.15)';
+      ctx.lineWidth = 2;
+      
+      for (let i = 0; i <= MAP_WIDTH; i += 256) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, MAP_HEIGHT);
+        ctx.stroke();
+      }
+      
+      for (let i = 0; i <= MAP_HEIGHT; i += 256) {
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(MAP_WIDTH, i);
+        ctx.stroke();
+      }
+      
+      return canvas.toDataURL();
+    }
+
+    // ==================== 初期化 ====================
+    function initialize() {
+      setupEventListeners();
+      generateDefaultBusRoutes();
+      loadStateFromURL();
+    }
+
+    // ==================== イベントリスナー ====================
+    function setupEventListeners() {
+      map.on('click', onMapClick);
+      
+      document.getElementById('generate-btn').addEventListener('click', () => generateDropMap(true));
+      document.getElementById('randomize-bus-btn').addEventListener('click', () => {
+        generateRandomBusRoutes(parseInt(ui.routes.value));
+        generateDropMap();
+      });
+      document.getElementById('copy-url-btn').addEventListener('click', copyURL);
+      document.getElementById('reset-btn').addEventListener('click', resetMap);
+
+      ['radius', 'routes', 'speed', 'gliderHeight'].forEach(id => {
+        ui[id].addEventListener('input', () => {
+          ui[`${id}Val`].textContent = ui[id].value;
+          if (centerPoint) generateDropMap();
+        });
+      });
+
+      [ui.centerX, ui.centerY].forEach(input => {
+        input.addEventListener('change', () => {
+          const x = parseFloat(ui.centerX.value);
+          const y = parseFloat(ui.centerY.value);
+          if (!isNaN(x) && !isNaN(y)) {
+            setCenterPoint({ x, y });
+            generateDropMap();
+          }
+        });
+      });
+
+      [ui.enableTerrain, ui.avoidWater, ui.preferBuildings].forEach(checkbox => {
+        checkbox.addEventListener('change', () => {
+          if (centerPoint) generateDropMap();
+        });
+      });
+    }
+
+    function onMapClick(e) {
+      setCenterPoint({ x: e.latlng.lng, y: e.latlng.lat });
+      generateDropMap(true);
+    }
+
+    function setCenterPoint(point) {
+      centerPoint = point;
+      ui.centerX.value = Math.round(centerPoint.x);
+      ui.centerY.value = Math.round(centerPoint.y);
+      updateCenterMarker(centerPoint.x, centerPoint.y);
+    }
+
+    function updateCenterMarker(x, y) {
+      if (centerMarker) {
+        centerMarker.setLatLng([y, x]);
+      } else {
+        centerMarker = L.marker([y, x], {
+          draggable: true,
+          icon: L.divIcon({
+            className: 'center-icon',
+            html: '<div style="background:linear-gradient(135deg, #667eea, #764ba2);width:28px;height:28px;border-radius:50%;border:4px solid #fff;box-shadow:0 4px 20px rgba(102, 126, 234, 0.6);"></div>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+          })
+        }).addTo(map);
+        
+        centerMarker.bindTooltip('🎯 中心地点', { 
+          permanent: true, 
+          direction: 'top',
+          className: 'center-tooltip',
+          offset: [0, -10]
+        });
+        
+        centerMarker.on('dragend', (e) => {
+          const newPos = e.target.getLatLng();
+          setCenterPoint({ x: newPos.lng, y: newPos.lat });
+          generateDropMap();
+        });
+      }
+    }
+
+    // ==================== バス経路生成 ====================
+    function generateDefaultBusRoutes() {
+      busRoutes = [
+        { start: { x: 0, y: 512 }, end: { x: 2048, y: 512 }, name: '東西-1' },
+        { start: { x: 0, y: 1024 }, end: { x: 2048, y: 1024 }, name: '東西-2' },
+        { start: { x: 0, y: 1536 }, end: { x: 2048, y: 1536 }, name: '東西-3' },
+        { start: { x: 512, y: 0 }, end: { x: 512, y: 2048 }, name: '南北-1' },
+        { start: { x: 1024, y: 0 }, end: { x: 1024, y: 2048 }, name: '南北-2' },
+        { start: { x: 1536, y: 0 }, end: { x: 1536, y: 2048 }, name: '南北-3' },
+        { start: { x: 0, y: 0 }, end: { x: 2048, y: 2048 }, name: '対角↘' },
+        { start: { x: 2048, y: 0 }, end: { x: 0, y: 2048 }, name: '対角↙' }
+      ];
+    }
+
+    function generateBusRoutes(count) {
+      const routes = [];
+      const step = Math.max(100, Math.floor(MAP_WIDTH / Math.sqrt(count)));
+
+      for (let y = step; y < MAP_HEIGHT; y += step) {
+        if (routes.length >= count) break;
+        routes.push({ start: { x: 0, y }, end: { x: MAP_WIDTH, y }, name: `東西-${routes.length + 1}` });
+      }
+
+      for (let x = step; x < MAP_WIDTH; x += step) {
+        if (routes.length >= count) break;
+        routes.push({ start: { x, y: 0 }, end: { x, y: MAP_HEIGHT }, name: `南北-${routes.length + 1}` });
+      }
+
+      const diagStep = Math.max(200, Math.floor(MAP_WIDTH / Math.sqrt(count / 2)));
+      for (let offset = -MAP_WIDTH; offset <= MAP_WIDTH; offset += diagStep) {
+        if (routes.length >= count) break;
+        routes.push({
+          start: { x: Math.max(0, offset), y: Math.max(0, -offset) },
+          end: { x: Math.min(MAP_WIDTH, MAP_WIDTH + offset), y: Math.min(MAP_HEIGHT, MAP_HEIGHT - offset) },
+          name: `対角↘-${routes.length + 1}`
+        });
+      }
+
+      for (let offset = -MAP_WIDTH; offset <= MAP_WIDTH; offset += diagStep) {
+        if (routes.length >= count) break;
+        routes.push({
+          start: { x: Math.min(MAP_WIDTH, MAP_WIDTH - offset), y: Math.max(0, -offset) },
+          end: { x: Math.max(0, -offset), y: Math.min(MAP_HEIGHT, MAP_HEIGHT - offset) },
+          name: `対角↙-${routes.length + 1}`
+        });
+      }
+
+      return routes.slice(0, count);
+    }
+
+    function generateRandomBusRoutes(count) {
+      busRoutes = [];
+      for (let i = 0; i < count; i++) {
+        const startEdge = Math.floor(Math.random() * 4);
+        const endEdge = (startEdge + 1 + Math.floor(Math.random() * 2)) % 4;
+
+        const getPointOnEdge = (edge) => {
+          const p = Math.random() * MAP_WIDTH;
+          if (edge === 0) return { x: p, y: 0 };
+          if (edge === 1) return { x: MAP_WIDTH, y: p };
+          if (edge === 2) return { x: p, y: MAP_HEIGHT };
+          return { x: 0, y: p };
+        };
+
+        busRoutes.push({
+          start: getPointOnEdge(startEdge),
+          end: getPointOnEdge(endEdge),
+          name: `ランダム-${i + 1}`
+        });
+      }
+    }
+
+    // ==================== 最適化計算（地形考慮） ====================
+    function calculateOptimalDrop(busRoute, target, speed, gliderHeight) {
+      const busVector = { x: busRoute.end.x - busRoute.start.x, y: busRoute.end.y - busRoute.start.y };
+      const busLength = Math.hypot(busVector.x, busVector.y);
+      if (busLength === 0) return null;
+
+      let bestPoint = null;
+      let minScore = Infinity;
+
+      for (let t = 0; t <= 1; t += 0.005) {
+        const busPos = {
+          x: busRoute.start.x + busVector.x * t,
+          y: busRoute.start.y + busVector.y * t
+        };
+
+        const freefallTime = gliderHeight / FREEFALL_SPEED;
+        const angle = Math.atan2(target.y - busPos.y, target.x - busPos.x);
+        const freefallHorizontal = FREEFALL_SPEED * 0.3 * freefallTime;
+        
+        const gliderX = busPos.x + freefallHorizontal * Math.cos(angle);
+        const gliderY = busPos.y + freefallHorizontal * Math.sin(angle);
+        
+        // 地形スコアを取得
+        const terrainScore = getTerrainScore(gliderX, gliderY);
+        
+        const glideDistance = Math.hypot(target.x - gliderX, target.y - gliderY);
+        const glideTime = glideDistance / speed;
+        const busTime = t * busLength / BUS_SPEED;
+        const totalTime = busTime + freefallTime + glideTime;
+        
+        // 時間と地形スコアを組み合わせた総合スコア
+        const combinedScore = totalTime / terrainScore;
+
+        if (combinedScore < minScore) {
+          minScore = combinedScore;
+          bestPoint = {
+            dropX: busPos.x, dropY: busPos.y,
+            gliderX, gliderY,
+            busTime, freefallTime, glideTime, totalTime,
+            terrainScore,
+            distance: Math.hypot(target.x - busPos.x, target.y - busPos.y),
+            glideDistance
+          };
+        }
+      }
+      return bestPoint;
+    }
+
+    // ==================== 描画処理 ====================
+    function generateDropMap(panToCenter = false) {
+      if (!centerPoint) return;
+
+      drawnLayers.clearLayers();
+
+      const params = {
+        radius: parseFloat(ui.radius.value),
+        routes: parseInt(ui.routes.value),
+        speed: parseFloat(ui.speed.value),
+        gliderHeight: parseFloat(ui.gliderHeight.value)
+      };
+
+      // 範囲円
+      L.circle([centerPoint.y, centerPoint.x], {
+        radius: params.radius,
+        color: '#667eea',
+        fillColor: '#667eea',
+        fillOpacity: 0.08,
+        weight: 3,
+        dashArray: '8, 4'
+      }).addTo(drawnLayers);
+
+      const selectedRoutes = params.routes <= 8 ? busRoutes.slice(0, params.routes) : generateBusRoutes(params.routes);
+
+      let legendHTML = '<div class="legend-header">📋 ルート情報</div>';
+      let optimizedCount = 0;
+      let avgTerrainScore = 0;
+
+      selectedRoutes.forEach((route, index) => {
+        const hue = Math.floor(360 * index / params.routes);
+        const color = `hsl(${hue}, 75%, 60%)`;
+        const result = drawOptimalRoute(route, color, params);
+        if (result) {
+          optimizedCount++;
+          avgTerrainScore += result.terrainScore;
+        }
+        
+        if (params.routes <= 30) {
+          legendHTML += `<div class="legend-item">
+            <div class="legend-color" style="background:${color}"></div>
+            <span class="legend-text">${route.name}</span>
+          </div>`;
+        }
+      });
+
+      if (optimizedCount > 0) {
+        avgTerrainScore /= optimizedCount;
+      }
+
+      if (params.routes > 30) {
+        legendHTML = `<div class="legend-header">📋 表示中: ${params.routes} ルート</div>`;
+      }
+
+      // 地形情報を追加
+      if (ui.enableTerrain.checked && terrainData) {
+        legendHTML += `<div class="terrain-info">
+          <div class="terrain-item">
+            <span class="terrain-label">平均地形スコア</span>
+            <span class="terrain-value">${avgTerrainScore.toFixed(2)}</span>
+          </div>
+          <div class="terrain-item">
+            <span class="terrain-label">地形解析</span>
+            <span class="terrain-value">有効</span>
+          </div>
+        </div>`;
+      }
+
+      ui.legend.innerHTML = legendHTML;
+      updateInfo(selectedRoutes.length, optimizedCount);
+      updateURL();
+      if (panToCenter) map.setView([centerPoint.y, centerPoint.x], 0);
+    }
+
+    function drawOptimalRoute(busRoute, color, params) {
+      const showDetails = params.routes <= 50;
+
+      if (showDetails) {
+        L.polyline([[busRoute.start.y, busRoute.start.x], [busRoute.end.y, busRoute.end.x]], {
+          color, weight: 3, opacity: 0.4, dashArray: '10, 6'
+        }).bindTooltip(busRoute.name).addTo(drawnLayers);
+
+        L.circleMarker([busRoute.start.y, busRoute.start.x], {
+          radius: 5, color, fillColor: '#fff', fillOpacity: 1, weight: 2
+        }).bindTooltip(`${busRoute.name} 開始`).addTo(drawnLayers);
+      }
+
+      const optimal = calculateOptimalDrop(busRoute, centerPoint, params.speed, params.gliderHeight);
+      if (!optimal) return null;
+
+      // 1. バス降車地点
+      if (showDetails) {
+        L.circleMarker([optimal.dropY, optimal.dropX], {
+          radius: 7,
+          color: '#ef4444',
+          fillColor: '#ef4444',
+          fillOpacity: 0.9,
+          weight: 3
+        }).bindTooltip(
+          `<strong>🚁 バス降車</strong><br>` +
+          `座標: (${Math.round(optimal.dropX)}, ${Math.round(optimal.dropY)})<br>` +
+          `バス時間: ${optimal.busTime.toFixed(1)}秒`
+        ).addTo(drawnLayers);
+
+        L.polyline([[optimal.dropY, optimal.dropX], [optimal.gliderY, optimal.gliderX]], {
+          color: '#ef4444',
+          weight: 3,
+          opacity: 0.6,
+          dashArray: '2, 4'
+        }).addTo(drawnLayers);
+      }
+
+      // 2. グライダー展開地点（最重要）
+      L.circleMarker([optimal.gliderY, optimal.gliderX], {
+        radius: showDetails ? 10 : 6,
+        color: '#fbbf24',
+        fillColor: '#fbbf24',
+        fillOpacity: 0.95,
+        weight: 3
+      }).bindTooltip(
+        `<strong>🪂 グライダー展開</strong><br>` +
+        `座標: (${Math.round(optimal.gliderX)}, ${Math.round(optimal.gliderY)})<br>` +
+        `落下: ${optimal.freefallTime.toFixed(1)}秒<br>` +
+        `滑空: ${optimal.glideTime.toFixed(1)}秒<br>` +
+        `合計: ${optimal.totalTime.toFixed(1)}秒<br>` +
+        `地形: ${optimal.terrainScore.toFixed(2)}`
+      ).addTo(drawnLayers);
+
+      // 3. 滑空経路
+      L.polyline([[optimal.gliderY, optimal.gliderX], [centerPoint.y, centerPoint.x]], {
+        color,
+        weight: showDetails ? 3 : 2,
+        opacity: 0.7,
+        dashArray: '6, 3'
+      }).addTo(drawnLayers);
+
+      // 4. 目標地点ピン
+      
+      return optimal;
+    }
+
+    // ==================== ユーティリティ ====================
+    function updateInfo(routeCount, optimizedCount) {
+      if (!centerPoint) return;
+      
+      const terrainStatus = ui.enableTerrain.checked && terrainData ? '有効' : '無効';
+      
+      ui.info.innerHTML =
+        `<strong>📊 ステータス</strong><br>` +
+        `📍 中心: (${Math.round(centerPoint.x)}, ${Math.round(centerPoint.y)})<br>` +
+        `🚁 バスルート: ${routeCount}<br>` +
+        `✅ 最適化済み: ${optimizedCount}<br>` +
+        `🗺️ 地形解析: ${terrainStatus}`;
+    }
+
+    function updateURL() {
+      if (!centerPoint) return;
+      const params = new URLSearchParams({
+        centerX: Math.round(centerPoint.x),
+        centerY: Math.round(centerPoint.y),
+        radius: ui.radius.value,
+        routes: ui.routes.value,
+        speed: ui.speed.value,
+        gliderHeight: ui.gliderHeight.value,
+        terrain: ui.enableTerrain.checked,
+        avoidWater: ui.avoidWater.checked,
+        preferBuildings: ui.preferBuildings.checked
+      });
+      history.replaceState(null, '', `?${params.toString()}`);
+    }
+
+    function copyURL() {
+      navigator.clipboard.writeText(window.location.href).then(() => {
+        alert("✅ URLをクリップボードにコピーしました！");
+      }).catch(() => alert("❌ URLのコピーに失敗しました"));
+    }
+
+    function resetMap() {
+      drawnLayers.clearLayers();
+      if (centerMarker) {
+        map.removeLayer(centerMarker);
+        centerMarker = null;
+      }
+      centerPoint = null;
+      
+      ['centerX', 'centerY'].forEach(id => ui[id].value = '');
+      ui.radius.value = 300; ui.radiusVal.textContent = 300;
+      ui.routes.value = 8; ui.routesVal.textContent = 8;
+      ui.speed.value = 10; ui.speedVal.textContent = 10;
+      ui.gliderHeight.value = 500; ui.gliderHeightVal.textContent = 500;
+      
+      ui.enableTerrain.checked = true;
+      ui.avoidWater.checked = true;
+      ui.preferBuildings.checked = false;
+
+      ui.legend.innerHTML = '';
+      ui.info.innerHTML = '<strong>📊 ステータス</strong><br>中心地点: 未設定<br>バスルート: 0<br>最適化済み: 0';
+
+      generateDefaultBusRoutes();
+      history.replaceState(null, '', window.location.pathname);
+      map.fitBounds(bounds);
+    }
+
+    function loadStateFromURL() {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.has('centerX') && urlParams.has('centerY')) {
+        ui.radius.value = urlParams.get('radius') || 300;
+        ui.routes.value = urlParams.get('routes') || 8;
+        ui.speed.value = urlParams.get('speed') || 10;
+        ui.gliderHeight.value = urlParams.get('gliderHeight') || 500;
+        
+        ui.enableTerrain.checked = urlParams.get('terrain') !== 'false';
+        ui.avoidWater.checked = urlParams.get('avoidWater') !== 'false';
+        ui.preferBuildings.checked = urlParams.get('preferBuildings') === 'true';
+        
+        ['radius', 'routes', 'speed', 'gliderHeight'].forEach(id => {
+          ui[`${id}Val`].textContent = ui[id].value;
+        });
+
+        const point = {
+          x: parseFloat(urlParams.get('centerX')),
+          y: parseFloat(urlParams.get('centerY')),
+        };
+        setCenterPoint(point);
+        
+        // 地形データ読み込み待機
+        if (terrainData) {
+          generateDropMap(true);
+        } else {
+          setTimeout(() => generateDropMap(true), 1000);
+        }
+      }
+    }
+
+    // ==================== アプリケーション実行 ====================
+    initialize();
+
+</script>
+<script>
+// Firebase設定
+const firebaseConfig = {
+  apiKey: "AIzaSyD8c_Bo5Yvnkti-8bW_-066VfLVEGwN4IU",
+  authDomain: "brject-b80bd.firebaseapp.com",
+  projectId: "brject-b80bd",
+  storageBucket: "brject-b80bd.firebasestorage.app",
+  messagingSenderId: "695895491361",
+  appId: "1:695895491361:web:1b8ccd8aa8c8a560d5b460"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+
+auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        currentUser = user;
+        await initializeApp(user);
+      } else {
+        showAuthModal();
+      }
+});
+
+// 認証チェック
+async function initializeApp(user) {
+  document.getElementById('userName').textContent = user.displayName || 'ユーザー';
+  document.getElementById('userAvatar').textContent = (user.displayName || 'U')[0].toUpperCase();
+}
+auth.onAuthStateChanged((user) => {
+  if (!user) {
+    window.location.href = 'auth.html';
+  } else {
+    document.getElementById('userPanel').style.display = 'flex';
+    document.getElementById('userName').textContent = user.displayName || 'ユーザー';
+    document.getElementById('userAvatar').textContent = (user.displayName || 'U')[0].toUpperCase();
+    
+  }
+});
+
+// ログアウト
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+      try {
+        await auth.signOut();
+        location.reload();
+      } catch (error) {
+        console.error('ログアウトエラー:', error);
+      }
+  });
+
+// 元のマップコードをここに
+function initializeMap() {
+
+    const MAP_WIDTH = 2048;
+    const MAP_HEIGHT = 2048;
+    const BUS_SPEED = 50;
+    const FREEFALL_SPEED = 60;
+
+    // ==================== マップ初期化 ====================
+    const map = L.map('map', { crs: L.CRS.Simple, minZoom: -1, maxZoom: 3 });
+    const bounds = [[0, 0], [MAP_HEIGHT, MAP_WIDTH]];
+
+    // ==================== グローバル変数 ====================
+    let centerPoint = null;
+    let centerMarker = null;
+    let drawnLayers = L.layerGroup().addTo(map);
+    let busRoutes = [];
+    let terrainData = null;
+    let mapImageData = null;
+
+    // ==================== 地形解析用Canvas ====================
+    let terrainCanvas = document.createElement('canvas');
+    let terrainCtx = terrainCanvas.getContext('2d');
+    terrainCanvas.width = MAP_WIDTH;
+    terrainCanvas.height = MAP_HEIGHT;
+
+    // ==================== UI要素 ====================
+    const ui = {
+      centerX: document.getElementById('centerX'),
+      centerY: document.getElementById('centerY'),
+      radius: document.getElementById('radius'),
+      routes: document.getElementById('routes'),
+      speed: document.getElementById('speed'),
+      gliderHeight: document.getElementById('gliderHeight'),
+      radiusVal: document.getElementById('radius-val'),
+      routesVal: document.getElementById('routes-val'),
+      speedVal: document.getElementById('speed-val'),
+      gliderHeightVal: document.getElementById('gliderHeight-val'),
+      enableTerrain: document.getElementById('enableTerrain'),
+      avoidWater: document.getElementById('avoidWater'),
+      preferBuildings: document.getElementById('preferBuildings'),
+      info: document.getElementById('info'),
+      legend: document.getElementById('legend'),
+      loadingOverlay: document.getElementById('loadingOverlay')
+    };
+
+    // ==================== マップ画像読み込み ====================
+    const mapImage = new Image();
+    mapImage.crossOrigin = "anonymous";
+    
+    mapImage.onload = function () {
+      L.imageOverlay(mapImage.src, bounds).addTo(map);
+      map.fitBounds(bounds);
+      
+      // 地形データを解析
+      analyzeTerrain(mapImage);
+    };
+    
+    mapImage.onerror = function () {
+      const fallbackUrl = createGridBackground();
+      L.imageOverlay(fallbackUrl, bounds).addTo(map);
+      map.fitBounds(bounds);
+      console.warn('マップ画像の読み込みに失敗しました。グリッドを使用します。');
+    };
+    
+    mapImage.src = 'assets/map/map.png';
+
+    // ==================== 地形解析 ====================
+    function analyzeTerrain(image) {
+      ui.loadingOverlay.classList.add('active');
+      
+      setTimeout(() => {
+        try {
+          terrainCtx.drawImage(image, 0, 0, MAP_WIDTH, MAP_HEIGHT);
+          mapImageData = terrainCtx.getImageData(0, 0, MAP_WIDTH, MAP_HEIGHT);
+          
+          terrainData = {
+            water: new Set(),
+            buildings: new Set(),
+            mountains: new Set(),
+            plains: new Set()
+          };
+
+          // サンプリングで地形を分類
+          const sampleRate = 8; // パフォーマンスのため間引く
+          
+          for (let y = 0; y < MAP_HEIGHT; y += sampleRate) {
+            for (let x = 0; x < MAP_WIDTH; x += sampleRate) {
+              const idx = (y * MAP_WIDTH + x) * 4;
+              const r = mapImageData.data[idx];
+              const g = mapImageData.data[idx + 1];
+              const b = mapImageData.data[idx + 2];
+              
+              const terrain = classifyTerrain(r, g, b);
+              const key = `${x},${y}`;
+              
+              if (terrain === 'water') terrainData.water.add(key);
+              else if (terrain === 'building') terrainData.buildings.add(key);
+              else if (terrain === 'mountain') terrainData.mountains.add(key);
+              else terrainData.plains.add(key);
+            }
+          }
+          
+          console.log('地形解析完了:', {
+            水域: terrainData.water.size,
+            建物: terrainData.buildings.size,
+            山岳: terrainData.mountains.size,
+            平地: terrainData.plains.size
+          });
+          
+        } catch (e) {
+          console.warn('地形解析エラー:', e);
+        }
+        
+        ui.loadingOverlay.classList.remove('active');
+      }, 100);
+    }
+
+    function classifyTerrain(r, g, b) {
+      const brightness = (r + g + b) / 3;
+      const blueness = b - (r + g) / 2;
+      const greenness = g - (r + b) / 2;
+      const grayness = Math.min(Math.abs(r - g), Math.abs(g - b), Math.abs(b - r));
+
+      // 水域判定（青っぽい）
+      if (blueness > 30 && b > 100) {
+        return 'water';
+      }
+      
+      // 建物判定（グレー、白、または明るい色）
+      if (grayness < 20 && brightness > 150) {
+        return 'building';
+      }
+      
+      // 山岳判定（茶色っぽい、または暗い）
+      if (brightness < 80 || (r > g && r > b && greenness < 0)) {
+        return 'mountain';
+      }
+      
+      // 平地（緑っぽい）
+      return 'plain';
+    }
+
+    function getTerrainScore(x, y) {
+      if (!terrainData || !ui.enableTerrain.checked) return 1.0;
+
+      const sampleRate = 8;
+      const sx = Math.floor(x / sampleRate) * sampleRate;
+      const sy = Math.floor(y / sampleRate) * sampleRate;
+      const key = `${sx},${sy}`;
+
+      let score = 1.0;
+
+      // 水域ペナルティ
+      if (ui.avoidWater.checked && terrainData.water.has(key)) {
+        score *= 0.3;
+      }
+
+      // 建物ボーナス
+      if (ui.preferBuildings.checked && terrainData.buildings.has(key)) {
+        score *= 1.5;
+      }
+
+      // 山岳ペナルティ
+      if (terrainData.mountains.has(key)) {
+        score *= 0.7;
+      }
+
+      // 平地ボーナス
+      if (terrainData.plains.has(key)) {
+        score *= 1.2;
+      }
+
+      return score;
+    }
+
+    // ==================== グリッド背景生成 ====================
+    function createGridBackground() {
+      const canvas = document.createElement('canvas');
+      canvas.width = MAP_WIDTH;
+      canvas.height = MAP_HEIGHT;
+      const ctx = canvas.getContext('2d');
+      
+      ctx.fillStyle = '#16213e';
+      ctx.fillRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+      
+      ctx.strokeStyle = 'rgba(102, 126, 234, 0.15)';
+      ctx.lineWidth = 2;
+      
+      for (let i = 0; i <= MAP_WIDTH; i += 256) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, MAP_HEIGHT);
+        ctx.stroke();
+      }
+      
+      for (let i = 0; i <= MAP_HEIGHT; i += 256) {
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(MAP_WIDTH, i);
+        ctx.stroke();
+      }
+      
+      return canvas.toDataURL();
+    }
+
+    // ==================== 初期化 ====================
+    function initialize() {
+      setupEventListeners();
+      generateDefaultBusRoutes();
+      loadStateFromURL();
+    }
+
+    // ==================== イベントリスナー ====================
+    function setupEventListeners() {
+      map.on('click', onMapClick);
+      
+      document.getElementById('generate-btn').addEventListener('click', () => generateDropMap(true));
+      document.getElementById('randomize-bus-btn').addEventListener('click', () => {
+        generateRandomBusRoutes(parseInt(ui.routes.value));
+        generateDropMap();
+      });
+      document.getElementById('copy-url-btn').addEventListener('click', copyURL);
+      document.getElementById('reset-btn').addEventListener('click', resetMap);
+
+      ['radius', 'routes', 'speed', 'gliderHeight'].forEach(id => {
+        ui[id].addEventListener('input', () => {
+          ui[`${id}Val`].textContent = ui[id].value;
+          if (centerPoint) generateDropMap();
+        });
+      });
+
+      [ui.centerX, ui.centerY].forEach(input => {
+        input.addEventListener('change', () => {
+          const x = parseFloat(ui.centerX.value);
+          const y = parseFloat(ui.centerY.value);
+          if (!isNaN(x) && !isNaN(y)) {
+            setCenterPoint({ x, y });
+            generateDropMap();
+          }
+        });
+      });
+
+      [ui.enableTerrain, ui.avoidWater, ui.preferBuildings].forEach(checkbox => {
+        checkbox.addEventListener('change', () => {
+          if (centerPoint) generateDropMap();
+        });
+      });
+    }
+
+    function onMapClick(e) {
+      setCenterPoint({ x: e.latlng.lng, y: e.latlng.lat });
+      generateDropMap(true);
+    }
+
+    function setCenterPoint(point) {
+      centerPoint = point;
+      ui.centerX.value = Math.round(centerPoint.x);
+      ui.centerY.value = Math.round(centerPoint.y);
+      updateCenterMarker(centerPoint.x, centerPoint.y);
+    }
+
+    function updateCenterMarker(x, y) {
+      if (centerMarker) {
+        centerMarker.setLatLng([y, x]);
+      } else {
+        centerMarker = L.marker([y, x], {
+          draggable: true,
+          icon: L.divIcon({
+            className: 'center-icon',
+            html: '<div style="background:linear-gradient(135deg, #667eea, #764ba2);width:28px;height:28px;border-radius:50%;border:4px solid #fff;box-shadow:0 4px 20px rgba(102, 126, 234, 0.6);"></div>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+          })
+        }).addTo(map);
+        
+        centerMarker.bindTooltip('🎯 中心地点', { 
+          permanent: true, 
+          direction: 'top',
+          className: 'center-tooltip',
+          offset: [0, -10]
+        });
+        
+        centerMarker.on('dragend', (e) => {
+          const newPos = e.target.getLatLng();
+          setCenterPoint({ x: newPos.lng, y: newPos.lat });
+          generateDropMap();
+        });
+      }
+    }
+
+    // ==================== バス経路生成 ====================
+    function generateDefaultBusRoutes() {
+      busRoutes = [
+        { start: { x: 0, y: 512 }, end: { x: 2048, y: 512 }, name: '東西-1' },
+        { start: { x: 0, y: 1024 }, end: { x: 2048, y: 1024 }, name: '東西-2' },
+        { start: { x: 0, y: 1536 }, end: { x: 2048, y: 1536 }, name: '東西-3' },
+        { start: { x: 512, y: 0 }, end: { x: 512, y: 2048 }, name: '南北-1' },
+        { start: { x: 1024, y: 0 }, end: { x: 1024, y: 2048 }, name: '南北-2' },
+        { start: { x: 1536, y: 0 }, end: { x: 1536, y: 2048 }, name: '南北-3' },
+        { start: { x: 0, y: 0 }, end: { x: 2048, y: 2048 }, name: '対角↘' },
+        { start: { x: 2048, y: 0 }, end: { x: 0, y: 2048 }, name: '対角↙' }
+      ];
+    }
+
+    function generateBusRoutes(count) {
+      const routes = [];
+      const step = Math.max(100, Math.floor(MAP_WIDTH / Math.sqrt(count)));
+
+      for (let y = step; y < MAP_HEIGHT; y += step) {
+        if (routes.length >= count) break;
+        routes.push({ start: { x: 0, y }, end: { x: MAP_WIDTH, y }, name: `東西-${routes.length + 1}` });
+      }
+
+      for (let x = step; x < MAP_WIDTH; x += step) {
+        if (routes.length >= count) break;
+        routes.push({ start: { x, y: 0 }, end: { x, y: MAP_HEIGHT }, name: `南北-${routes.length + 1}` });
+      }
+
+      const diagStep = Math.max(200, Math.floor(MAP_WIDTH / Math.sqrt(count / 2)));
+      for (let offset = -MAP_WIDTH; offset <= MAP_WIDTH; offset += diagStep) {
+        if (routes.length >= count) break;
+        routes.push({
+          start: { x: Math.max(0, offset), y: Math.max(0, -offset) },
+          end: { x: Math.min(MAP_WIDTH, MAP_WIDTH + offset), y: Math.min(MAP_HEIGHT, MAP_HEIGHT - offset) },
+          name: `対角↘-${routes.length + 1}`
+        });
+      }
+
+      for (let offset = -MAP_WIDTH; offset <= MAP_WIDTH; offset += diagStep) {
+        if (routes.length >= count) break;
+        routes.push({
+          start: { x: Math.min(MAP_WIDTH, MAP_WIDTH - offset), y: Math.max(0, -offset) },
+          end: { x: Math.max(0, -offset), y: Math.min(MAP_HEIGHT, MAP_HEIGHT - offset) },
+          name: `対角↙-${routes.length + 1}`
+        });
+      }
+
+      return routes.slice(0, count);
+    }
+
+    function generateRandomBusRoutes(count) {
+      busRoutes = [];
+      for (let i = 0; i < count; i++) {
+        const startEdge = Math.floor(Math.random() * 4);
+        const endEdge = (startEdge + 1 + Math.floor(Math.random() * 2)) % 4;
+
+        const getPointOnEdge = (edge) => {
+          const p = Math.random() * MAP_WIDTH;
+          if (edge === 0) return { x: p, y: 0 };
+          if (edge === 1) return { x: MAP_WIDTH, y: p };
+          if (edge === 2) return { x: p, y: MAP_HEIGHT };
+          return { x: 0, y: p };
+        };
+
+        busRoutes.push({
+          start: getPointOnEdge(startEdge),
+          end: getPointOnEdge(endEdge),
+          name: `ランダム-${i + 1}`
+        });
+      }
+    }
+
+    // ==================== 最適化計算（地形考慮） ====================
+    function calculateOptimalDrop(busRoute, target, speed, gliderHeight) {
+      const busVector = { x: busRoute.end.x - busRoute.start.x, y: busRoute.end.y - busRoute.start.y };
+      const busLength = Math.hypot(busVector.x, busVector.y);
+      if (busLength === 0) return null;
+
+      let bestPoint = null;
+      let minScore = Infinity;
+
+      for (let t = 0; t <= 1; t += 0.005) {
+        const busPos = {
+          x: busRoute.start.x + busVector.x * t,
+          y: busRoute.start.y + busVector.y * t
+        };
+
+        const freefallTime = gliderHeight / FREEFALL_SPEED;
+        const angle = Math.atan2(target.y - busPos.y, target.x - busPos.x);
+        const freefallHorizontal = FREEFALL_SPEED * 0.3 * freefallTime;
+        
+        const gliderX = busPos.x + freefallHorizontal * Math.cos(angle);
+        const gliderY = busPos.y + freefallHorizontal * Math.sin(angle);
+        
+        // 地形スコアを取得
+        const terrainScore = getTerrainScore(gliderX, gliderY);
+        
+        const glideDistance = Math.hypot(target.x - gliderX, target.y - gliderY);
+        const glideTime = glideDistance / speed;
+        const busTime = t * busLength / BUS_SPEED;
+        const totalTime = busTime + freefallTime + glideTime;
+        
+        // 時間と地形スコアを組み合わせた総合スコア
+        const combinedScore = totalTime / terrainScore;
+
+        if (combinedScore < minScore) {
+          minScore = combinedScore;
+          bestPoint = {
+            dropX: busPos.x, dropY: busPos.y,
+            gliderX, gliderY,
+            busTime, freefallTime, glideTime, totalTime,
+            terrainScore,
+            distance: Math.hypot(target.x - busPos.x, target.y - busPos.y),
+            glideDistance
+          };
+        }
+      }
+      return bestPoint;
+    }
+
+    // ==================== 描画処理 ====================
+    function generateDropMap(panToCenter = false) {
+      if (!centerPoint) return;
+
+      drawnLayers.clearLayers();
+
+      const params = {
+        radius: parseFloat(ui.radius.value),
+        routes: parseInt(ui.routes.value),
+        speed: parseFloat(ui.speed.value),
+        gliderHeight: parseFloat(ui.gliderHeight.value)
+      };
+
+      // 範囲円
+      L.circle([centerPoint.y, centerPoint.x], {
+        radius: params.radius,
+        color: '#667eea',
+        fillColor: '#667eea',
+        fillOpacity: 0.08,
+        weight: 3,
+        dashArray: '8, 4'
+      }).addTo(drawnLayers);
+
+      const selectedRoutes = params.routes <= 8 ? busRoutes.slice(0, params.routes) : generateBusRoutes(params.routes);
+
+      let legendHTML = '<div class="legend-header">📋 ルート情報</div>';
+      let optimizedCount = 0;
+      let avgTerrainScore = 0;
+
+      selectedRoutes.forEach((route, index) => {
+        const hue = Math.floor(360 * index / params.routes);
+        const color = `hsl(${hue}, 75%, 60%)`;
+        const result = drawOptimalRoute(route, color, params);
+        if (result) {
+          optimizedCount++;
+          avgTerrainScore += result.terrainScore;
+        }
+        
+        if (params.routes <= 30) {
+          legendHTML += `<div class="legend-item">
+            <div class="legend-color" style="background:${color}"></div>
+            <span class="legend-text">${route.name}</span>
+          </div>`;
+        }
+      });
+
+      if (optimizedCount > 0) {
+        avgTerrainScore /= optimizedCount;
+      }
+
+      if (params.routes > 30) {
+        legendHTML = `<div class="legend-header">📋 表示中: ${params.routes} ルート</div>`;
+      }
+
+      // 地形情報を追加
+      if (ui.enableTerrain.checked && terrainData) {
+        legendHTML += `<div class="terrain-info">
+          <div class="terrain-item">
+            <span class="terrain-label">平均地形スコア</span>
+            <span class="terrain-value">${avgTerrainScore.toFixed(2)}</span>
+          </div>
+          <div class="terrain-item">
+            <span class="terrain-label">地形解析</span>
+            <span class="terrain-value">有効</span>
+          </div>
+        </div>`;
+      }
+
+      ui.legend.innerHTML = legendHTML;
+      updateInfo(selectedRoutes.length, optimizedCount);
+      updateURL();
+      if (panToCenter) map.setView([centerPoint.y, centerPoint.x], 0);
+    }
+
+    function drawOptimalRoute(busRoute, color, params) {
+      const showDetails = params.routes <= 50;
+
+      if (showDetails) {
+        L.polyline([[busRoute.start.y, busRoute.start.x], [busRoute.end.y, busRoute.end.x]], {
+          color, weight: 3, opacity: 0.4, dashArray: '10, 6'
+        }).bindTooltip(busRoute.name).addTo(drawnLayers);
+
+        L.circleMarker([busRoute.start.y, busRoute.start.x], {
+          radius: 5, color, fillColor: '#fff', fillOpacity: 1, weight: 2
+        }).bindTooltip(`${busRoute.name} 開始`).addTo(drawnLayers);
+      }
+
+      const optimal = calculateOptimalDrop(busRoute, centerPoint, params.speed, params.gliderHeight);
+      if (!optimal) return null;
+
+      // 1. バス降車地点
+      if (showDetails) {
+        L.circleMarker([optimal.dropY, optimal.dropX], {
+          radius: 7,
+          color: '#ef4444',
+          fillColor: '#ef4444',
+          fillOpacity: 0.9,
+          weight: 3
+        }).bindTooltip(
+          `<strong>🚁 バス降車</strong><br>` +
+          `座標: (${Math.round(optimal.dropX)}, ${Math.round(optimal.dropY)})<br>` +
+          `バス時間: ${optimal.busTime.toFixed(1)}秒`
+        ).addTo(drawnLayers);
+
+        L.polyline([[optimal.dropY, optimal.dropX], [optimal.gliderY, optimal.gliderX]], {
+          color: '#ef4444',
+          weight: 3,
+          opacity: 0.6,
+          dashArray: '2, 4'
+        }).addTo(drawnLayers);
+      }
+
+      // 2. グライダー展開地点（最重要）
+      L.circleMarker([optimal.gliderY, optimal.gliderX], {
+        radius: showDetails ? 10 : 6,
+        color: '#fbbf24',
+        fillColor: '#fbbf24',
+        fillOpacity: 0.95,
+        weight: 3
+      }).bindTooltip(
+        `<strong>🪂 グライダー展開</strong><br>` +
+        `座標: (${Math.round(optimal.gliderX)}, ${Math.round(optimal.gliderY)})<br>` +
+        `落下: ${optimal.freefallTime.toFixed(1)}秒<br>` +
+        `滑空: ${optimal.glideTime.toFixed(1)}秒<br>` +
+        `合計: ${optimal.totalTime.toFixed(1)}秒<br>` +
+        `地形: ${optimal.terrainScore.toFixed(2)}`
+      ).addTo(drawnLayers);
+
+      // 3. 滑空経路
+      L.polyline([[optimal.gliderY, optimal.gliderX], [centerPoint.y, centerPoint.x]], {
+        color,
+        weight: showDetails ? 3 : 2,
+        opacity: 0.7,
+        dashArray: '6, 3'
+      }).addTo(drawnLayers);
+
+      // 4. 目標地点ピン
+      
+      return optimal;
+    }
+
+    // ==================== ユーティリティ ====================
+    function updateInfo(routeCount, optimizedCount) {
+      if (!centerPoint) return;
+      
+      const terrainStatus = ui.enableTerrain.checked && terrainData ? '有効' : '無効';
+      
+      ui.info.innerHTML =
+        `<strong>📊 ステータス</strong><br>` +
+        `📍 中心: (${Math.round(centerPoint.x)}, ${Math.round(centerPoint.y)})<br>` +
+        `🚁 バスルート: ${routeCount}<br>` +
+        `✅ 最適化済み: ${optimizedCount}<br>` +
+        `🗺️ 地形解析: ${terrainStatus}`;
+    }
+
+    function updateURL() {
+      if (!centerPoint) return;
+      const params = new URLSearchParams({
+        centerX: Math.round(centerPoint.x),
+        centerY: Math.round(centerPoint.y),
+        radius: ui.radius.value,
+        routes: ui.routes.value,
+        speed: ui.speed.value,
+        gliderHeight: ui.gliderHeight.value,
+        terrain: ui.enableTerrain.checked,
+        avoidWater: ui.avoidWater.checked,
+        preferBuildings: ui.preferBuildings.checked
+      });
+      history.replaceState(null, '', `?${params.toString()}`);
+    }
+
+    function copyURL() {
+      navigator.clipboard.writeText(window.location.href).then(() => {
+        alert("✅ URLをクリップボードにコピーしました！");
+      }).catch(() => alert("❌ URLのコピーに失敗しました"));
+    }
+
+    function resetMap() {
+      drawnLayers.clearLayers();
+      if (centerMarker) {
+        map.removeLayer(centerMarker);
+        centerMarker = null;
+      }
+      centerPoint = null;
+      
+      ['centerX', 'centerY'].forEach(id => ui[id].value = '');
+      ui.radius.value = 300; ui.radiusVal.textContent = 300;
+      ui.routes.value = 8; ui.routesVal.textContent = 8;
+      ui.speed.value = 10; ui.speedVal.textContent = 10;
+      ui.gliderHeight.value = 500; ui.gliderHeightVal.textContent = 500;
+      
+      ui.enableTerrain.checked = true;
+      ui.avoidWater.checked = true;
+      ui.preferBuildings.checked = false;
+
+      ui.legend.innerHTML = '';
+      ui.info.innerHTML = '<strong>📊 ステータス</strong><br>中心地点: 未設定<br>バスルート: 0<br>最適化済み: 0';
+
+      generateDefaultBusRoutes();
+      history.replaceState(null, '', window.location.pathname);
+      map.fitBounds(bounds);
+    }
+
+    function loadStateFromURL() {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.has('centerX') && urlParams.has('centerY')) {
+        ui.radius.value = urlParams.get('radius') || 300;
+        ui.routes.value = urlParams.get('routes') || 8;
+        ui.speed.value = urlParams.get('speed') || 10;
+        ui.gliderHeight.value = urlParams.get('gliderHeight') || 500;
+        
+        ui.enableTerrain.checked = urlParams.get('terrain') !== 'false';
+        ui.avoidWater.checked = urlParams.get('avoidWater') !== 'false';
+        ui.preferBuildings.checked = urlParams.get('preferBuildings') === 'true';
+        
+        ['radius', 'routes', 'speed', 'gliderHeight'].forEach(id => {
+          ui[`${id}Val`].textContent = ui[id].value;
+        });
+
+        const point = {
+          x: parseFloat(urlParams.get('centerX')),
+          y: parseFloat(urlParams.get('centerY')),
+        };
+        setCenterPoint(point);
+        
+        // 地形データ読み込み待機
+        if (terrainData) {
+          generateDropMap(true);
+        } else {
+          setTimeout(() => generateDropMap(true), 1000);
+        }
+      }
+    }
+
+    // ==================== アプリケーション実行 ====================
+    initialize();
+  // 元のコード
+}
+</script>
+<script>
+  // 強制メンテナンスモード (trueで有効)
+  const MAINTENANCE_MODE = false;
+  const MAINTENANCE_URL = "/maintenance.html";
+
+  if (MAINTENANCE_MODE && !location.pathname.includes("maintenance.html")) {
+    window.location.href = MAINTENANCE_URL;
+  }
+</script>
+
+</body>
+</html>

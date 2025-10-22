@@ -1,0 +1,112 @@
+<!-- ===== status.html ===== -->
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FNdropmapAi ステータス</title>
+  <style>
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial;margin:0;background:#f6fafc;color:#07203a}
+    header{padding:20px 24px;border-bottom:1px solid rgba(7,32,58,0.06);display:flex;align-items:center;justify-content:space-between}
+    h1{margin:0;font-size:18px}
+    .container{max-width:980px;margin:28px auto;padding:0 20px}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:20px}
+    .card{background:white;border-radius:10px;padding:18px;box-shadow:0 6px 20px rgba(2,6,23,0.05)}
+    .component{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #f0f4f7}
+    .pill{padding:6px 10px;border-radius:999px;font-weight:700;font-size:13px}
+    .up{background:#ecfdf5;color:#134e4a}
+    .down{background:#ffeded;color:#7f1d1d}
+    .maint{background:#fff7ed;color:#92400e}
+    .timeline{list-style:none;padding:0;margin:0}
+    .incident{padding:10px 0;border-bottom:1px solid #f0f4f7}
+    .meta{color:#6b7a86;font-size:13px}
+    .refresh{font-size:13px;color:#2563eb;text-decoration:none}
+    @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>FNdropmapAi — ステータス</h1>
+      <div style="color:#6b7a86;font-size:13px">サービスの稼働状況とインシデント履歴</div>
+    </div>
+    <div>
+      <a class="refresh" href="" onclick="location.reload();return false">手動で更新</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid">
+      <section class="card">
+        <h3 style="margin-top:0">コンポーネント</h3>
+        <div id="components"></div>
+      </section>
+
+      <aside class="card">
+        <h3 style="margin-top:0">現在の運用状況</h3>
+        <div id="summary">読み込み中…</div>
+        <hr style="margin:12px 0">
+        <div style="font-size:13px;color:#6b7a86">最終更新: <span id="lastUpdated">--</span></div>
+      </aside>
+    </div>
+
+    <section style="margin-top:20px" class="card">
+      <h3 style="margin-top:0">インシデント履歴</h3>
+      <ul id="incidents" class="timeline"></ul>
+    </section>
+  </main>
+
+  <script>
+    // sample data — 本番ではこのデータを /status.json 等のAPIから取得してください
+    var statusData = {
+      updated: new Date().toISOString(),
+      summary: 'アップデート中に不明なエラーが発生し、サービスが一時停止しています。復旧作業を進めています。',
+      components: [
+        {name:'API サーバー', status:'up', desc:'正常稼働中'},
+        {name:'DB (Postgres)', status:'up', desc:'正常稼働中'},
+        {name:'ジョブキュー (Redis)', status:'up', desc:'正常稼働中'},
+        {name:'ステータスページ', status:'up', desc:'公開中'}
+      ],
+      incidents:[
+        {time:'2025-10-21T18:40:00+09:00', title:'サーバーを停止', detail:'アップデート予定のため一時的にサービスを停止しました'},
+        {time:'2025-10-21T19:10:00+09:00', title:'サーバー停止確認', detail:'アップデートを実行中'},
+        {time:'2025-10-21T20:30:00+09:00', title:'不明なエラー発生', detail:'アップデート中に不明なエラーが発生し、サービスが停止しました。復旧作業を進めています。'},
+        {time:'2025-10-21T21:00:00+09:00', title:'サービス再開', detail:'復旧作業が完了し、サービスを再開しました。'}
+        
+      ]
+    };
+
+    function render(){
+      var comps = document.getElementById('components'); comps.innerHTML='';
+      statusData.components.forEach(function(c){
+        var d=document.createElement('div'); d.className='component';
+        var left=document.createElement('div'); left.innerHTML='<strong>'+c.name+'</strong><div class="meta">'+c.desc+'</div>';
+        var pill=document.createElement('div'); pill.className='pill '+(c.status==='up'?'up':(c.status==='down'?'down':'maint')); pill.textContent=(c.status==='up'?'稼働':'停止');
+        d.appendChild(left); d.appendChild(pill); comps.appendChild(d);
+      });
+
+      document.getElementById('summary').textContent = statusData.summary;
+      document.getElementById('lastUpdated').textContent = new Date(statusData.updated).toLocaleString();
+
+      var inc = document.getElementById('incidents'); inc.innerHTML='';
+      statusData.incidents.forEach(function(i){
+        var li=document.createElement('li'); li.className='incident';
+        li.innerHTML = '<div style="font-weight:700">'+i.title+'</div><div class="meta">'+(new Date(i.time).toLocaleString())+'</div><div style="margin-top:6px">'+i.detail+'</div>';
+        inc.appendChild(li);
+      });
+    }
+
+    // If you host a JSON endpoint, replace this block with fetch('/status.json').then(...)
+    (function(){
+      try{ render(); }catch(e){ console.error(e); }
+      // optional: auto-refresh every 30s
+      setInterval(function(){
+        // in production: fetch updated JSON here and call render()
+        // fetch('/status.json').then(r=>r.json()).then(function(j){statusData=j;render();});
+      },30000);
+    })();
+  </script>
+  
+
+</body>
+</html>
